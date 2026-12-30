@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ContactVault</title>
+<meta name="claude:search" content="ContactVault is a contact book app with login and registration. Add, search, favorite and group contacts, and explore a hash table lab that shows collisions, probing, lookup traces and a benchmark. Mobile friendly with light and dark themes. Similar to a phone contacts app.">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--fg:#1f2937;--mu:#6b7280;--ac:#4f46e5;--bd:#e5e7eb;--dn:#dc2626;--ok:#16a34a;--sl:#e0e7ff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f172a;--card:#1e293b;--fg:#e2e8f0;--mu:#94a3b8;--ac:#818cf8;--bd:#334155;--dn:#f87171;--ok:#4ade80;--sl:#334155}}
+:root[data-theme="dark"]{--bg:#0f172a;--card:#1e293b;--fg:#e2e8f0;--mu:#94a3b8;--ac:#818cf8;--bd:#334155;--dn:#f87171;--ok:#4ade80;--sl:#334155}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:84px}
+.wrap{max-width:720px;margin:0 auto;padding:14px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:16px 0 8px}
+.mu{color:var(--mu)}small{color:var(--mu)}
+input,select,button{font:inherit;color:var(--fg)}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);margin:4px 0 10px}
+button{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:10px 14px;cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+button.d{background:var(--dn);border-color:var(--dn);color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.top{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.stats .card{padding:8px;margin:0;text-align:center}.stats b{display:block;font-size:20px;color:var(--ac)}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.n{flex:none}
+.it{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.av{width:40px;height:40px;border-radius:50%;background:var(--sl);color:var(--ac);display:grid;place-items:center;font-weight:700;flex:none}
+.mid{flex:1;min-width:0}.mid b,.mid small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{border:0;background:none;font-size:22px;color:var(--ac);padding:4px 8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;padding:14px;background:none}nav button.on{color:var(--ac);font-weight:700}
+.fab{position:fixed;right:18px;bottom:calc(70px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:28px;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:5}
+#sheet .card{width:100%;max-width:720px;margin:0;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom,0px));background:#111827;color:#fff;border-radius:12px;padding:12px 14px;display:none;justify-content:space-between;align-items:center;z-index:6}
+#toast button{background:none;border:0;color:#a5b4fc;font-weight:700}
+.msg{min-height:20px;color:var(--dn);font-size:13px}.msg.ok{color:var(--ok)}
+.auth{min-height:80vh;display:flex;flex-direction:column;justify-content:center}
+.mono{font:12px/1.6 ui-monospace,Consolas,monospace;background:var(--bg);border-radius:10px;padding:10px;max-height:280px;overflow:auto;white-space:pre}
+.c{color:var(--dn)}.h{background:var(--ok);color:#000;border-radius:3px;padding:0 3px}.t{color:var(--mu)}
+.hist{display:flex;align-items:flex-end;gap:10px;height:110px;margin-top:8px}.hist div{flex:1;text-align:center;font-size:12px}.hist i{display:block;background:var(--ac);border-radius:4px 4px 0 0;margin-bottom:2px}
+.lnk{color:var(--ac);text-align:center;cursor:pointer;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="sheet"></div><div id="toast"></div>
+<script>
+// ===== HASH TABLE (custom; no Map/Object used for storage) =====
+const H={djb2:s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.charCodeAt(0))>>>0;return h},
+poly:s=>{let h=0;for(const c of s)h=(Math.imul(h,31)+c.charCodeAt(0))>>>0;return h},
+fnv1a:s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h},
+sum_weak:s=>[...s].reduce((a,c)=>a+c.charCodeAt(0),0)};
+const T={};
+class HT{
+ constructor(st="chain",hf="djb2"){this.st=st;this.hf=hf;this.max=.7;this.size=0;this.tomb=0;this.col=0;this.rs=0;this.probes=0;this.mk(8)}
+ mk(c){this.cap=c;this.s=this.st=="chain"?Array.from({length:c},()=>[]):new Array(c).fill(null)}
+ h(k){return H[this.hf](k)%this.cap}
+ *pr(k){const h=this.h(k);for(let i=0;i<this.cap;i++)yield this.st=="lin"?(h+i)%this.cap:(h+i*(i+1)/2)%this.cap}
+ resize(c){const it=[...this.items()],sv=this.col;this.size=this.tomb=0;this.mk(c);it.forEach(([k,v])=>this.put(k,v));this.col=sv;this.rs++}
+ put(k,v){
+  if((this.size+this.tomb+1)/this.cap>this.max)this.resize(this.cap*2);
+  if(this.st=="chain"){const b=this.s[this.h(k)];for(const e of b)if(e[0]==k){e[1]=v;return}
+   if(b.length)this.col++;b.push([k,v]);this.size++;return}
+  let f=-1;
+  for(const i of this.pr(k)){const e=this.s[i];if(e===null){if(f<0)f=i;break}if(e===T){if(f<0)f=i}else if(e[0]==k){e[1]=v;return}}
+  const hm=this.s[this.h(k)];if(hm!==null&&hm!==T)this.col++;
+  if(this.s[f]===T)this.tomb--;this.s[f]=[k,v];this.size++}
+ get(k){this.probes=0;
+  if(this.st=="chain"){for(const e of this.s[this.h(k)]){this.probes++;if(e[0]==k)return e[1]}return}
+  for(const i of this.pr(k)){this.probes++;const e=this.s[i];if(e===null)return;if(e!==T&&e[0]==k)return e[1]}}
+ del(k){
+  if(this.st=="chain"){const b=this.s[this.h(k)];const i=b.findIndex(e=>e[0]==k);if(i<0)return false;b.splice(i,1);this.size--;return true}
+  for(const i of this.pr(k)){const e=this.s[i];if(e===null)return false;if(e!==T&&e[0]==k){this.s[i]=T;this.size--;this.tomb++;return true}}return false}
+ *items(){for(const s of this.s){if(this.st=="chain"){for(const e of s)yield e}else if(s!==null&&s!==T)yield s}}
+ buckets(){return this.s.map((s,i)=>this.st=="chain"?s.map((e,n)=>[e[0],n>0]):s===null?[]:s===T?[["<deleted>",0]]:[[s[0],this.h(s[0])!=i]])}
+ trace(k){const raw=H[this.hf](k),home=raw%this.cap,steps=[];
+  if(this.st=="chain"){for(const e of this.s[home]){steps.push([home,e[0]]);if(e[0]==k)return{raw,home,steps,ok:true}}return{raw,home,steps,ok:false}}
+  for(const i of this.pr(k)){const e=this.s[i];if(e===null){steps.push([i,"empty"]);break}if(e===T){steps.push([i,"<deleted>"]);continue}steps.push([i,e[0]]);if(e[0]==k)return{raw,home,steps,ok:true}}
+  return{raw,home,steps,ok:false}}
+ stats(){let lg=0;if(this.st=="chain")lg=Math.max(...this.s.map(b=>b.length));else{let r=0;for(const s of this.s){r=s!==null?r+1:0;lg=Math.max(lg,r)}}
+  return{size:this.size,cap:this.cap,load:(this.size/this.cap).toFixed(2),col:this.col,rs:this.rs,lg,lgl:this.st=="chain"?"Longest chain":"Longest cluster"}}
+}
+//#UI
+// ===== STORAGE / AUTH =====
+const mem={};
+const ls={get(k){try{const v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){}return mem[k]??null},
+ set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=s=>document.querySelector(s);
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+async function pwHash(p,salt){
+ try{const e=new TextEncoder(),k=await crypto.subtle.importKey("raw",e.encode(p),"PBKDF2",false,["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:e.encode(salt),iterations:100000,hash:"SHA-256"},k,256))}
+ catch(e){let h=0;for(const c of salt+p)h=(Math.imul(h,31)+c.charCodeAt(0))>>>0;return"x"+h}}
+let users=ls.get("cv_users")||{},fails={};
+const S={user:null,view:"contacts",mode:"login",q:"",grp:"",fav:false,cfg:{st:"chain",hf:"djb2"},list:[],undo:null,hl:null,trace:"",bench:""};
+function theme(t){document.documentElement.dataset.theme=t;ls.set("cv_theme",t)}
+function toggleTheme(){const d=getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()=="#0f172a";theme(d?"light":"dark")}
+if(ls.get("cv_theme"))theme(ls.get("cv_theme"));
+
+function authView(){
+ const reg=S.mode=="register";
+ $("#app").innerHTML=`<div class="auth"><div style="text-align:center;font-size:56px">📇</div>
+ <h1 style="text-align:center">ContactVault</h1><p class="mu" style="text-align:center;margin:0 0 16px">Fast contacts powered by a custom hash table</p>
+ <div class="card"><h2 style="margin-top:0">${reg?"Create account":"Welcome back"}</h2>
+ <label>Username</label><input id="u" autocomplete="username" autocapitalize="none">
+ <label>Password</label><input id="p" type="password" autocomplete="${reg?"new-password":"current-password"}">
+ ${reg?`<small id="str"></small><br><label>Confirm password</label><input id="c" type="password">`:""}
+ <label class="mu"><input type="checkbox" id="sh" style="width:auto;margin-right:6px">Show password</label>
+ <div class="msg" id="m"></div><button class="p" style="width:100%" id="go">${reg?"Create account":"Login"}</button>
+ <div class="lnk" id="sw">${reg?"Already registered? Login":"New here? Create an account"}</div></div>
+ <button onclick="toggleTheme()">🌙 / ☀ Theme</button></div>`;
+ $("#sw").onclick=()=>{S.mode=reg?"login":"register";authView()};
+ $("#sh").onchange=e=>document.querySelectorAll("input[type=password],#p,#c").forEach(i=>{if(i.id=="p"||i.id=="c")i.type=e.target.checked?"text":"password"});
+ if(reg)$("#p").oninput=e=>{const p=e.target.value;const sc=[p.length>=8,/\d/.test(p),/[a-z]/i.test(p),/[a-z]/.test(p)&&/[A-Z]/.test(p),/[^a-z0-9]/i.test(p)].filter(Boolean).length;
+  $("#str").textContent=p?"Strength: "+(sc<=2?"Weak":sc==3?"Medium":"Strong"):""};
+ const go=async()=>{const m=$("#m"),u=$("#u").value.trim().toLowerCase(),p=$("#p").value;m.className="msg";
+  try{
+   if(reg){
+    if(!/^[a-z0-9_]{3,20}$/.test(u))throw"Username: 3–20 letters, digits or underscore.";
+    if(users[u])throw"Username already taken.";
+    if(p.length<6||!/\d/.test(p)||!/[a-z]/i.test(p))throw"Password needs 6+ characters with letters and a number.";
+    if(p!==$("#c").value)throw"Passwords do not match.";
+    const salt=Math.random().toString(36).slice(2)+Date.now();users[u]={salt,hash:await pwHash(p,salt)};ls.set("cv_users",users)}
+   const f=fails[u]||{n:0,until:0};
+   if(Date.now()<f.until)throw`Too many attempts. Try again in ${Math.ceil((f.until-Date.now())/1000)}s.`;
+   const r=users[u];
+   if(!r||await pwHash(p,r.salt)!==r.hash){f.n++;if(f.n>=3){f.until=Date.now()+30000;f.n=0;fails[u]=f;throw"Invalid login. Locked for 30s."}fails[u]=f;throw`Invalid username or password. (${3-f.n} attempt(s) left)`}
+   delete fails[u];openUser(u)}
+  catch(e){m.textContent=typeof e=="string"?e:"Something went wrong."}};
+ $("#go").onclick=go;document.querySelectorAll("#u,#p,#c").forEach(i=>i&&(i.onkeydown=e=>e.key=="Enter"&&go()));
+}
+
+// ===== CONTACT BOOK =====
+function openUser(u){S.user=u;S.list=ls.get("cv_c_"+u)||[];S.view="contacts";build();render()}
+function build(){S.byName=new HT(S.cfg.st,S.cfg.hf);S.byPhone=new HT(S.cfg.st,S.cfg.hf);S.list.forEach(c=>{S.byName.put(c.name.toLowerCase(),c);S.byPhone.put(c.phone,c)})}
+const save=()=>ls.set("cv_c_"+S.user,S.list);
+function addC(d,ed){
+ const name=d.name.trim(),phone=d.phone.trim();
+ if(!name||!phone)throw"Name and phone are required.";
+ if(!/^[0-9+\- ]+$/.test(phone))throw"Phone may contain only digits, +, - and spaces.";
+ const a=S.byName.get(name.toLowerCase());if(a&&a!==ed)throw`'${name}' already exists.`;
+ const b=S.byPhone.get(phone);if(b&&b!==ed)throw`Phone already belongs to '${b.name}'.`;
+ if(ed){S.byName.del(ed.name.toLowerCase());S.byPhone.del(ed.phone);Object.assign(ed,{name,phone,email:d.email.trim(),group:d.group.trim(),fav:d.fav});d=ed}
+ else{d={name,phone,email:d.email.trim(),group:d.group.trim(),fav:d.fav};S.list.push(d)}
+ S.byName.put(name.toLowerCase(),d);S.byPhone.put(phone,d);save()}
+function delC(c){S.byName.del(c.name.toLowerCase());S.byPhone.del(c.phone);S.list=S.list.filter(x=>x!==c);save()}
+function search(){
+ const q=S.q.trim().toLowerCase();let r=[],note="Showing all contacts";
+ if(q){const n=[];let c=S.byName.get(q);if(c){r.push(c);n.push(`name hit in ${S.byName.probes} probe(s)`);S.hl=q}
+  c=S.byPhone.get(q);if(c&&!r.includes(c)){r.push(c);n.push(`phone hit in ${S.byPhone.probes} probe(s)`)}
+  S.list.forEach(c=>{if(!r.includes(c)&&(c.name.toLowerCase().includes(q)||c.phone.includes(q)||c.email.toLowerCase().includes(q)))r.push(c)});
+  note=n.join(" | ")||"No exact hash hit – partial matches via scan"}
+ else r=[...S.list].sort((a,b)=>a.name.localeCompare(b.name));
+ if(S.grp)r=r.filter(c=>c.group==S.grp);if(S.fav)r=r.filter(c=>c.fav);
+ return{r,note}}
+
+// ===== UI =====
+function render(){
+ if(!S.user)return authView();
+ const tabs=[["contacts","👥 Contacts"],["lab","🧪 Hash Lab"]];
+ $("#app").innerHTML=`<div class="top"><div><h1 style="font-size:20px">📇 ContactVault</h1><small>Hi, ${esc(S.user)} 👋</small></div>
+ <div class="row n"><button onclick="toggleTheme()">🌙/☀</button><button onclick="logout()">Logout</button></div></div>
+ <div class="stats" id="stats"></div><div id="main"></div>
+ <nav>${tabs.map(t=>`<button class="${S.view==t[0]?"on":""}" onclick="S.view='${t[0]}';render()">${t[1]}</button>`).join("")}</nav>
+ ${S.view=="contacts"?`<button class="p fab" onclick="sheet()">+</button>`:""}`;
+ S.view=="contacts"?contactsView():labView();stats()}
+function stats(){const s=S.byName.stats(),g=new Set(S.list.map(c=>c.group).filter(Boolean)).size;
+ $("#stats").innerHTML=[["Contacts",S.list.length],["Favorites",S.list.filter(c=>c.fav).length],["Groups",g],["Load",s.load]].map(x=>`<div class="card"><b>${x[1]}</b><small>${x[0]}</small></div>`).join("")}
+function logout(){S.user=null;S.q="";S.mode="login";render()}
+function contactsView(){
+ const groups=[...new Set(S.list.map(c=>c.group).filter(Boolean))].sort();
+ $("#main").innerHTML=`<input id="q" placeholder="🔍 Search name, phone or email" value="${esc(S.q)}">
+ <div class="row"><select id="g"><option value="">All groups</option>${groups.map(g=>`<option ${g==S.grp?"selected":""}>${esc(g)}</option>`).join("")}</select>
+ <label class="n mu"><input type="checkbox" id="f" style="width:auto" ${S.fav?"checked":""}> ★ only</label></div>
+ <small id="info"></small><div id="list" style="margin-top:8px"></div>`;
+ $("#q").oninput=e=>{S.q=e.target.value;list()};$("#g").onchange=e=>{S.grp=e.target.value;list()};$("#f").onchange=e=>{S.fav=e.target.checked;list()};
+ $("#list").onclick=e=>{const it=e.target.closest(".it");if(!it)return;const c=S.byName.get(it.dataset.k);
+  if(e.target.closest(".st")){c.fav=!c.fav;save();list();stats()}else sheet(c)};
+ list()}
+function list(){const{r,note}=search();$("#info").textContent=`${r.length} shown • ${note}`;
+ $("#list").innerHTML=r.map(c=>`<div class="it" data-k="${esc(c.name.toLowerCase())}"><div class="av">${esc(c.name[0].toUpperCase())}</div>
+ <div class="mid"><b>${esc(c.name)}</b><small>${esc(c.phone)}${c.group?" • "+esc(c.group):""}</small></div><button class="st">${c.fav?"★":"☆"}</button></div>`).join("")||
+ `<div class="card" style="text-align:center"><p class="mu">No contacts yet.</p><button class="p" onclick="sample()">Load sample data</button></div>`}
+function sheet(c){
+ const s=$("#sheet");s.style.display="flex";
+ s.innerHTML=`<div class="card"><h2 style="margin-top:0">${c?"Edit contact":"New contact"}</h2>
+ <input id="n" placeholder="Name *" value="${c?esc(c.name):""}"><input id="ph" placeholder="Phone *" inputmode="tel" value="${c?esc(c.phone):""}">
+ <input id="em" placeholder="Email" value="${c?esc(c.email):""}"><input id="gr" list="gl" placeholder="Group" value="${c?esc(c.group):""}">
+ <datalist id="gl"><option>Family</option><option>Friends</option><option>Work</option></datalist>
+ <label><input type="checkbox" id="fv" style="width:auto;margin-right:6px" ${c&&c.fav?"checked":""}>★ Favorite</label>
+ <div class="msg" id="sm"></div><div class="row"><button class="p" id="sv">Save</button>${c?`<button class="d" id="dl">Delete</button>`:""}<button id="cn">Cancel</button></div></div>`;
+ const close=()=>{s.style.display="none";s.innerHTML=""};
+ s.onclick=e=>e.target==s&&close();$("#cn").onclick=close;
+ $("#sv").onclick=()=>{try{addC({name:$("#n").value,phone:$("#ph").value,email:$("#em").value,group:$("#gr").value,fav:$("#fv").checked},c);close();render()}catch(e){$("#sm").textContent=e}};
+ if(c)$("#dl").onclick=()=>{const copy={...c};delC(c);close();render();toast(`Deleted ${copy.name}`,()=>{addC(copy);render()})};
+ $("#n").focus()}
+let tt;function toast(t,undo){const e=$("#toast");e.style.display="flex";e.innerHTML=`<span>${esc(t)}</span><button>UNDO</button>`;
+ e.querySelector("button").onclick=()=>{undo();e.style.display="none"};clearTimeout(tt);tt=setTimeout(()=>e.style.display="none",5000)}
+function sample(){const N=["Aarav Kumar","Divya Raj","Karthik S","Meena Devi","Naveen R","Priya N","Suresh M","Lakshmi V","Arun Pandian","Bharath K","Gokul R","Harini S","Ilango T","Janani P","Kavin M","Madhan L","Nithya B","Oviya D","Prakash G","Ramya C"],G=["Family","Friends","Work"];
+ N.forEach((n,i)=>{try{addC({name:n,phone:"9"+String((i*7919+10000001)%1e9).padStart(9,"0"),email:n.split(" ")[0].toLowerCase()+"@mail.com",group:G[i%3],fav:i%6==0})}catch(e){}});render()}
+
+function labView(){
+ const t=S.byName,s=t.stats(),full=t.cap<=32;
+ const rows=t.buckets().map((b,i)=>(!b.length&&!full)?"":`<span class="t">[${String(i).padStart(3)}]</span> `+(b.length?b.map(([l,c])=>`<span class="${l=="<deleted>"?"t":l==S.hl?"h":c?"c":""}">${esc(l)}</span>`).join(" → "):`<span class="t">-</span>`)).filter(Boolean).join("\n");
+ const cnt=[0,0,0,0,0];t.buckets().forEach(b=>cnt[Math.min(b.length,4)]++);const mx=Math.max(...cnt)||1;
+ $("#main").innerHTML=`<div class="card"><h2 style="margin-top:0">Configuration</h2>
+ <label>Collision handling</label><select id="st"><option value="chain">Chaining</option><option value="lin">Linear probing</option><option value="quad">Quadratic probing</option></select>
+ <label>Hash function</label><select id="hf">${Object.keys(H).map(k=>`<option>${k}</option>`).join("")}</select>
+ <button class="p" id="ap" style="width:100%">Apply (rehash everything)</button>
+ <p class="mono" style="max-height:none;white-space:pre-wrap">Contacts    : ${s.size}\nCapacity    : ${s.cap}\nLoad factor : ${s.load}\nCollisions  : ${s.col}\nResizes     : ${s.rs}\n${s.lgl.padEnd(12)}: ${s.lg}\nLast probes : ${t.probes}</p></div>
+ <div class="card"><h2 style="margin-top:0">Trace a lookup</h2><div class="row"><input id="tk" placeholder="name in lowercase" value="${esc(S.traceKey||"")}"><button class="n" id="tr">Trace</button></div>
+ <div class="mono" style="white-space:pre-wrap">${S.trace||"Type a contact name and press Trace to see the hash, index and probe path."}</div></div>
+ <div class="card"><h2 style="margin-top:0">Table view</h2><small>red = collision, green = traced/selected key</small><div class="mono">${rows||"(empty)"}</div>
+ <div class="hist">${cnt.map((n,i)=>`<div><i style="height:${Math.round(80*n/mx)}px"></i>${n}<br><small>${i==4?"4+":i}</small></div>`).join("")}</div><small>Buckets by number of items</small></div>
+ <div class="card"><div class="row"><button id="bn">⚡ Benchmark vs list</button><button onclick="sample()">Load sample data</button></div><div class="mono" style="white-space:pre-wrap;margin-top:8px">${S.bench||"Benchmark: 10,000 contacts, 300 lookups"}</div></div>`;
+ $("#st").value=S.cfg.st;$("#hf").value=S.cfg.hf;
+ $("#ap").onclick=()=>{S.cfg={st:$("#st").value,hf:$("#hf").value};build();render()};
+ $("#tr").onclick=()=>{const k=$("#tk").value.trim().toLowerCase();if(!k)return;const r=S.byName.trace(k);S.traceKey=k;S.hl=k;
+  S.trace=`hash = ${r.raw}\nindex = ${r.raw} % ${S.byName.cap} = ${r.home}\npath: ${r.steps.map(x=>`[${x[0]}] ${x[1]}`).join(" → ")||"(empty bucket)"}\n${r.ok?"FOUND ✔":"NOT FOUND ✘"} in ${r.steps.length} step(s)`;render()};
+ $("#bn").onclick=()=>{$("#bn").textContent="Running…";setTimeout(()=>{const n=10000,names=Array.from({length:n},(_,i)=>Math.random().toString(36).slice(2,8)+i),b=new HT(S.cfg.st,S.cfg.hf);
+  names.forEach(x=>b.put(x,1));const tg=Array.from({length:300},()=>names[Math.random()*n|0]);
+  let a=performance.now();tg.forEach(x=>b.get(x));const h=performance.now()-a;a=performance.now();tg.forEach(x=>names.indexOf(x));const l=performance.now()-a,st=b.stats();
+  S.bench=`Hash table (${S.cfg.st}, ${S.cfg.hf}): ${h.toFixed(2)} ms\nList linear search: ${l.toFixed(2)} ms\nSpeed-up: ${(l/Math.max(h,.001)).toFixed(1)}x\nCollisions: ${st.col} | ${st.lgl}: ${st.lg} | resizes: ${st.rs}`;render()},30)}}
+authView();
+</script>
+</body>
+</html>
