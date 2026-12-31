@@ -131,7 +131,7 @@ function authView(){
    if(!r||await pwHash(p,r.salt)!==r.hash){f.n++;if(f.n>=3){f.until=Date.now()+30000;f.n=0;fails[u]=f;throw"Invalid login. Locked for 30s."}fails[u]=f;throw`Invalid username or password. (${3-f.n} attempt(s) left)`}
    delete fails[u];openUser(u)}
   catch(e){m.textContent=typeof e=="string"?e:"Something went wrong."}};
- $("#go").onclick=go;document.querySelectorAll("#u,#p,#c").forEach(i=>i&&(i.onkeydown=e=>e.key=="Enter"&&go()));
+ $("#go").onclick=go;document.querySelectorAll("#u,#p,#c").forEach(i=>i&&(i.onkeydown=e=>{if(e.key=="Enter")go()}));
 }
 
 // ===== CONTACT BOOK =====
